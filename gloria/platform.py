@@ -31,6 +31,41 @@ def system_program(name):
     return Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / name
 
 
+def child_named(parent, name):
+    """The child folder of parent whose name matches, ignoring capital letters (Google Drive keeps them exact)."""
+    parent = Path(parent)
+    exact = parent / name
+    try:
+        if exact.is_dir():
+            return exact
+        wanted = name.casefold()
+        for child in parent.iterdir():
+            if child.name.casefold() == wanted and child.is_dir():
+                return child
+    except OSError:
+        pass
+    return None
+
+
+def brain_under(mount):
+    """Gloria_Brain folders on one Drive mount: <mount>/Shared drives/Gloria_Brain, <mount>/Gloria_Brain,
+    or one level down for a renamed or localised "Shared drives" folder. Names match ignoring capitals."""
+    found = []
+    shared = child_named(mount, "Shared drives")
+    for parent in ([shared] if shared else []) + [mount]:
+        brain = child_named(parent, "Gloria_Brain")
+        if brain and brain not in found:
+            found.append(brain)
+    try:
+        for child in Path(mount).iterdir():
+            brain = child_named(child, "Gloria_Brain") if child.is_dir() else None
+            if brain and brain not in found:
+                found.append(brain)
+    except OSError:
+        pass
+    return found
+
+
 def mac_drive_roots():
     """Google Drive for desktop on macOS mounts under ~/Library/CloudStorage (current) or /Volumes (older)."""
     roots = []
@@ -41,17 +76,9 @@ def mac_drive_roots():
             continue
     found = []
     for mount in roots:
-        candidates = [mount / "Shared drives" / "Gloria_Brain", mount / "Gloria_Brain"]
-        try:
-            candidates += [child / "Gloria_Brain" for child in mount.iterdir()]
-        except OSError:
-            pass
-        for path in candidates:
-            try:
-                if path.is_dir() and path not in found:
-                    found.append(path)
-            except OSError:
-                continue
+        for path in brain_under(mount):
+            if path not in found:
+                found.append(path)
     return found
 
 
@@ -71,34 +98,30 @@ def shared_drives():
     if not WINDOWS:
         return []
     import ctypes
-    mask = ctypes.windll.kernel32.GetLogicalDrives()
-    drives = []
-    for index in range(26):
-        if not mask & (1 << index):
-            continue
-        mount = Path(f"{chr(65 + index)}:\\")
-        # DRIVE_REMOTE=4, DRIVE_FIXED=3; Drive for desktop mounts as a fixed or network-style volume.
-        if ctypes.windll.kernel32.GetDriveTypeW(str(mount)) not in (3, 4):
-            continue
-        found = [mount / "Shared drives" / "Gloria_Brain", mount / "Gloria_Brain"]
-        try:
-            # Localised or renamed "Shared drives" folders: look one level down.
-            for child in mount.iterdir():
-                found.append(child / "Gloria_Brain")
-        except OSError:
-            pass
-        for path in found:
-            try:
-                if path.is_dir() and path not in drives:
-                    drives.append(path)
-            except OSError:
+    kernel = ctypes.windll.kernel32
+    # No "insert a disk" popups while probing empty card readers or DVD drives.
+    previous = kernel.SetErrorMode(0x0001 | 0x8000)
+    try:
+        mask = kernel.GetLogicalDrives()
+        drives = []
+        for index in range(26):
+            if not mask & (1 << index):
                 continue
-    return drives
+            mount = Path(f"{chr(65 + index)}:\\")
+            # Skip unknown (0), no root (1) and CD/DVD (5). Drive for desktop can report fixed, network or removable.
+            if kernel.GetDriveTypeW(str(mount)) in (0, 1, 5):
+                continue
+            for path in brain_under(mount):
+                if path not in drives:
+                    drives.append(path)
+        return drives
+    finally:
+        kernel.SetErrorMode(previous)
 
 
 def detect_member_folder(member):
     """The single Gloria_Brain/<member> folder that Drive for desktop exposes, or None."""
-    matches = [root / member for root in shared_drives() if (root / member).is_dir()]
+    matches = [found for found in (child_named(root, member) for root in shared_drives()) if found]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -116,7 +139,9 @@ def target_for_member(path, old_member, new_member):
     for index, part in enumerate(parts[:-1]):
         if (part.casefold() == "gloria_brain" and
                 parts[index + 1].casefold() == old_member.casefold()):
-            parts[index + 1] = new_member
+            brain = Path(*parts[:index + 1])
+            actual = child_named(brain, new_member)
+            parts[index + 1] = actual.name if actual else new_member
             return str(Path(*parts))
     raise ValueError(f"Destination must be inside Gloria_Brain → {old_member}.")
 
@@ -126,8 +151,12 @@ def destination_for(saved, member):
     suffix = member_suffix(path, member)
     if path.is_dir():
         return path
-    matches = [root / member / Path(*suffix) for root in shared_drives()]
-    matches = [candidate for candidate in matches if candidate.is_dir()]
+    matches = []
+    for root in shared_drives():
+        folder = child_named(root, member)
+        candidate = folder / Path(*suffix) if folder else None
+        if candidate is not None and candidate.is_dir():
+            matches.append(candidate)
     if len(matches) == 1:
         return matches[0]
     raise OSError("Destination unavailable or ambiguous. Check Drive for desktop or edit the connection.")

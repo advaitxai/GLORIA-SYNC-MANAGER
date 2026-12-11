@@ -255,23 +255,3 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(window.activity.value(), 50)
         self.assertEqual(window.stat_files.text(), "Files · 1 / 2")
         self.assertIn("a.pdf", window.current_file.text())
-
-    def test_v02_destination_found_automatically_for_member(self):
-        working = tempfile.TemporaryDirectory()
-        self.addCleanup(working.cleanup)
-        root = Path(working.name) / "Shared drives" / "Gloria_Brain"
-        for member in ("Owner", "Member1", "Member3"):
-            (root / member).mkdir(parents=True)
-        store = Store(Path(working.name) / "settings")
-        window = MainWindow(store)
-        self.addCleanup(window.timer.stop)
-        with patch("gloria.ui.detect_member_folder", side_effect=lambda member: root / member
-                   if (root / member).is_dir() else None):
-            dialog = ConnectionDialog(window, None)
-            self.assertEqual(Path(dialog.target.text()), root / "Member1")
-            dialog.member.setCurrentText("Owner")
-            self.assertEqual(Path(dialog.target.text()), root / "Owner")
-            dialog.member.setCurrentText("Member3")
-            self.assertEqual(Path(dialog.target.text()), root / "Member3")
-            self.assertIn("Found automatically", dialog.target_hint.text())
-            self.assertEqual(dialog.preview_button.text(), "Preview && Save")

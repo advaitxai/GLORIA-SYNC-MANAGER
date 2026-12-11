@@ -81,3 +81,24 @@ class MacPlatformTests(unittest.TestCase):
                 self.assertEqual(platform.shared_drives(), [brain])
                 self.assertEqual(platform.detect_member_folder("Member2"), brain / "Member2")
                 self.assertIsNone(platform.detect_member_folder("Member4"))
+
+
+class LetterCaseTests(unittest.TestCase):
+    def test_owner_and_members_found_whatever_the_capitals(self):
+        import tempfile
+        from gloria import platform
+        with tempfile.TemporaryDirectory() as drive:
+            brain = Path(drive) / "Shared drives" / "Gloria_Brain"
+            for name in ("OWNER", "member1", "member2"):
+                (brain / name / "Projects").mkdir(parents=True)
+            self.assertEqual(platform.brain_under(Path(drive)), [brain])
+            with patch("gloria.platform.shared_drives", return_value=[brain]):
+                self.assertEqual(platform.detect_member_folder("Owner"), brain / "OWNER")
+                self.assertEqual(platform.detect_member_folder("Member2"), brain / "member2")
+                self.assertIsNone(platform.detect_member_folder("Member4"))
+                moved = platform.destination_for(str(Path("/gone/Gloria_Brain/Member1/Projects")), "Member1")
+                self.assertEqual(moved, brain / "member1" / "Projects")
+            self.assertEqual(
+                platform.target_for_member(brain / "OWNER" / "Projects", "Owner", "Member2"),
+                str(brain / "member2" / "Projects"),
+            )

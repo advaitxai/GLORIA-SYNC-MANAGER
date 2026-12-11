@@ -1,7 +1,7 @@
 [Setup]
 AppId={{3DF65BB0-237D-44C5-A5EA-7DE315CFCC17}
 AppName=Gloria Sync Manager
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=Gloria Enterprise
 DefaultDirName={localappdata}\Programs\Gloria Sync Manager
 DefaultGroupName=Gloria Enterprise

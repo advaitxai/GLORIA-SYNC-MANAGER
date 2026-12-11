@@ -46,8 +46,8 @@ def pulse(widget, owner):
     animation.finished.connect(lambda: owner._button_animations.pop(key, None))
 import sqlite3
 
-from .platform import (INTERVALS, MAC, MEMBERS, WINDOWS, destination_for, detect_member_folder, member_suffix, open_path,
-                       schedule, shared_drives, target_for_member)
+from .platform import (INTERVALS, MAC, MEMBERS, WINDOWS, destination_for, member_suffix, open_path,
+                       schedule, shared_drives, target_for_member, child_named)
 
 
 def button(label, action, layout):
@@ -106,13 +106,10 @@ class ConnectionDialog(QDialog):
         source_hint.setStyleSheet("color:#64748b; font-size:11px;")
         self.layout.addRow(source_hint)
         self.target = self.folder_row("TO · Destination folder", "target")
-        self.target_hint = QLabel()
-        self.target_hint.setWordWrap(True)
-        self.target_hint.setStyleSheet("color:#64748b; font-size:11px;")
-        self.layout.addRow(self.target_hint)
-        self.auto_target = None
-        if not existing:
-            self.fill_target(self.member.currentText())
+        target_hint = QLabel("Click Browse… — it opens Google Drive → Shared drives → Gloria_Brain at the member chosen above.")
+        target_hint.setWordWrap(True)
+        target_hint.setStyleSheet("color:#64748b; font-size:11px;")
+        self.layout.addRow(target_hint)
         self._previous_member = self.member.currentText()
         self.member.currentTextChanged.connect(self.member_changed)
         self.smart = QCheckBox("Enable Smart File Organization")
@@ -163,32 +160,9 @@ class ConnectionDialog(QDialog):
         self.layout.addRow(title, row)
         return edit
 
-    def fill_target(self, member):
-        """Find Gloria_Brain on the Drive for desktop mount and select the chosen member's folder."""
-        try:
-            found = detect_member_folder(member)
-        except OSError:
-            found = None
-        current = self.target.text().strip()
-        if found and (not current or current == self.auto_target):
-            self.target.setText(str(found))
-            self.auto_target = str(found)
-            self.target_hint.setText(f"✓ Found automatically on Google Drive: {found}")
-            self.target_hint.setStyleSheet("color:#0e766c; font-size:11px; font-weight:600;")
-            return True
-        if not found and not current:
-            self.target_hint.setText(f"Could not find Gloria_Brain → {member}. Open Google Drive for desktop, " +
-                                     ("sign in, then click Browse… and pick it under Google Drive in Finder." if MAC else
-                                      "sign in, then click Browse… and pick the folder from This PC."))
-            self.target_hint.setStyleSheet("color:#b45309; font-size:11px;")
-        return False
-
     def member_changed(self, new_member):
         old_member = self._previous_member
         current = self.target.text().strip()
-        if (not current or current == self.auto_target) and self.fill_target(new_member):
-            self._previous_member = new_member
-            return
         if current and old_member != new_member:
             try:
                 self.target.setText(target_for_member(current, old_member, new_member))
@@ -201,7 +175,7 @@ class ConnectionDialog(QDialog):
         if field == "target" and not edit.text():
             roots = shared_drives()
             member = self.member.currentText()
-            start = next((root / member for root in roots if (root / member).is_dir()),
+            start = next((found for found in (child_named(root, member) for root in roots) if found),
                          roots[0] if roots else start)
         folder = QFileDialog.getExistingDirectory(self, "Select folder", str(start))
         if folder:
