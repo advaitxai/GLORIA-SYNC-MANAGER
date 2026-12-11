@@ -44,7 +44,7 @@ class ScheduleTests(unittest.TestCase):
                 del installed[task]
             return CompletedProcess(args, 0, "", "")
 
-        with patch("gloria.platform.WINDOWS", True), patch("gloria.platform.command", side_effect=scheduler):
+        with patch("gloria.platform.WINDOWS", True), patch("gloria.platform.MAC", False), patch("gloria.platform.command", side_effect=scheduler):
             executable = Path("/fake path/Gloria&Sync.exe")
             schedule(executable, 5)
             schedule(executable, 1)
