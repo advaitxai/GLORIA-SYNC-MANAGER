@@ -56,5 +56,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.2.1' }}
         run: |
-          gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --target "$GITHUB_SHA" --title "Gloria Sync Manager $RELEASE" --notes "Windows: GloriaSyncManager-Setup.exe. Mac (Apple Silicon): GloriaSyncManager-macOS-arm64.dmg. Unsigned builds: Windows shows 'More info → Run anyway'; macOS needs System Settings → Privacy & Security → Open Anyway." || true
+          gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --target "$GITHUB_SHA" --title "Gloria Sync Manager $RELEASE" --notes "Windows: GloriaSyncManager-Setup.exe. Mac M1 and newer: GloriaSyncManager-macOS-arm64.dmg. Older Intel Mac: GloriaSyncManager-macOS-x86_64.dmg. Unsigned builds: Windows shows 'More info → Run anyway'; macOS needs System Settings → Privacy & Security → Open Anyway." || true
           gh release upload "$RELEASE" dist/GloriaSyncManager-Setup.exe --clobber
