@@ -98,7 +98,9 @@ class LetterCaseTests(unittest.TestCase):
                 self.assertIsNone(platform.detect_member_folder("Member4"))
                 moved = platform.destination_for(str(Path("/gone/Gloria_Brain/Member1/Projects")), "Member1")
                 self.assertEqual(moved, brain / "member1" / "Projects")
+            # Path comparison follows the OS: exact on Linux and macOS test hosts, ignoring capitals on Windows.
             self.assertEqual(
-                platform.target_for_member(brain / "OWNER" / "Projects", "Owner", "Member2"),
-                str(brain / "member2" / "Projects"),
+                Path(platform.target_for_member(brain / "OWNER" / "Projects", "Owner", "Member2")),
+                brain / "member2" / "Projects",
             )
+            self.assertTrue(Path(platform.target_for_member(brain / "OWNER", "Owner", "Member2")).is_dir())
