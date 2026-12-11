@@ -84,6 +84,12 @@ class MacPlatformTests(unittest.TestCase):
 
 
 class LetterCaseTests(unittest.TestCase):
+    def same(self, actual, expected):
+        # Windows and macOS disks ignore capitals; Linux does not. Compare the way a user's disk would.
+        self.assertIsNotNone(actual)
+        self.assertEqual(str(actual).casefold(), str(expected).casefold())
+        self.assertTrue(Path(actual).is_dir())
+
     def test_owner_and_members_found_whatever_the_capitals(self):
         import tempfile
         from gloria import platform
@@ -91,16 +97,16 @@ class LetterCaseTests(unittest.TestCase):
             brain = Path(drive) / "Shared drives" / "Gloria_Brain"
             for name in ("OWNER", "member1", "member2"):
                 (brain / name / "Projects").mkdir(parents=True)
-            self.assertEqual(platform.brain_under(Path(drive)), [brain])
+            found = platform.brain_under(Path(drive))
+            self.assertEqual(len(found), 1)
+            self.same(found[0], brain)
             with patch("gloria.platform.shared_drives", return_value=[brain]):
-                self.assertEqual(platform.detect_member_folder("Owner"), brain / "OWNER")
-                self.assertEqual(platform.detect_member_folder("Member2"), brain / "member2")
+                self.same(platform.detect_member_folder("Owner"), brain / "OWNER")
+                self.same(platform.detect_member_folder("Member2"), brain / "member2")
                 self.assertIsNone(platform.detect_member_folder("Member4"))
                 moved = platform.destination_for(str(Path("/gone/Gloria_Brain/Member1/Projects")), "Member1")
-                self.assertEqual(moved, brain / "member1" / "Projects")
+                self.same(moved, brain / "member1" / "Projects")
             # Path comparison follows the OS: exact on Linux and macOS test hosts, ignoring capitals on Windows.
-            self.assertEqual(
-                Path(platform.target_for_member(brain / "OWNER" / "Projects", "Owner", "Member2")),
-                brain / "member2" / "Projects",
-            )
+            self.same(platform.target_for_member(brain / "OWNER" / "Projects", "Owner", "Member2"),
+                      brain / "member2" / "Projects")
             self.assertTrue(Path(platform.target_for_member(brain / "OWNER", "Owner", "Member2")).is_dir())
