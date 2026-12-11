@@ -1,0 +1,6 @@
+*.py[cod]
+*.spec
+.build-venv/
+__pycache__/
+build/
+dist/

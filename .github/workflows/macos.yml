@@ -1,0 +1,28 @@
+name: Build Gloria for macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-14]   # Apple Silicon (M1 and newer). Add an Intel runner here if any team Mac is Intel.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test and build
+        run: ./build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gloria-Sync-Manager-macOS-${{ matrix.runner }}
+          path: dist/*.dmg
+          if-no-files-found: error

@@ -1,0 +1,51 @@
+name: Build Gloria for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Test and build
+        shell: pwsh
+        run: ./build-windows.ps1
+      - name: Verify installer and uninstall
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'Gloria Setup Smoke'
+          $setup = Start-Process -FilePath '.\dist\GloriaSyncManager-Setup.exe' -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installDir`"" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
+          $installed = Join-Path $installDir 'GloriaSyncManager.exe'
+          $application = Start-Process -FilePath $installed -ArgumentList '--background' -Wait -PassThru
+          if ($application.ExitCode -ne 0) { throw "Installed application exited with $($application.ExitCode)" }
+          $gui = Start-Process -FilePath $installed -PassThru
+          $gui2 = Start-Process -FilePath $installed -PassThru
+          Start-Sleep -Seconds 2
+          $gui.Refresh()
+          $gui2.Refresh()
+          if ($gui.HasExited -or $gui2.HasExited) { throw 'Two Gloria GUI instances did not stay open for the upgrade test' }
+          $upgrade = Start-Process -FilePath '.\dist\GloriaSyncManager-Setup.exe' -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installDir`"" -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade exited with $($upgrade.ExitCode)" }
+          $gui.Refresh()
+          $gui2.Refresh()
+          if (-not $gui.HasExited -or -not $gui2.HasExited) { throw 'Installer left Gloria running and could not release the executable' }
+          $uninstall = Start-Process -FilePath (Join-Path $installDir 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $installed)) { throw 'Uninstall smoke test failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gloria-Sync-Manager-Windows
+          path: dist/GloriaSyncManager-Setup.exe
+          if-no-files-found: error
