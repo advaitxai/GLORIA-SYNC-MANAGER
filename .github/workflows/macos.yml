@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-14]   # Apple Silicon (M1 and newer). Add an Intel runner here if any team Mac is Intel.
+        runner: [macos-latest]   # Apple Silicon (M1 and newer). Add an Intel runner here if any team Mac is Intel.
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     permissions:
