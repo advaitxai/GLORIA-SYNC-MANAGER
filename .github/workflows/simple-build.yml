@@ -1,0 +1,58 @@
+name: Simple Sync build
+
+on:
+  push:
+    branches: [simple-sync-0.3]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: simple
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pyinstaller --noconfirm --windowed --name GloriaSync run_gloria_sync.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GloriaSync-Windows
+          path: simple/dist/GloriaSync
+
+  macos-arm:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: simple
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pyinstaller --noconfirm --windowed --name GloriaSync run_gloria_sync.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GloriaSync-macOS-arm64
+          path: simple/dist/GloriaSync.app
+
+  macos-intel:
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: simple
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pyinstaller --noconfirm --windowed --name GloriaSync run_gloria_sync.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GloriaSync-macOS-x86_64
+          path: simple/dist/GloriaSync.app
