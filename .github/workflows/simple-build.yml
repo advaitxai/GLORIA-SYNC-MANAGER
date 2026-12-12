@@ -1,6 +1,8 @@
 name: Simple Sync build
 
 on:
+  push:
+    branches: [simple-sync-0.3]
   workflow_dispatch:
 
 jobs:
